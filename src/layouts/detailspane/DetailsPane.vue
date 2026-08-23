@@ -204,6 +204,7 @@
     import DisplayEmote from '../../components/display/DisplayEmote.vue'
     import FetchVistaImage from '../../modules/FetchVistaImage.vue'
     import DisplayQuest from '../../components/display/DisplayQuest.vue'
+    import { markerIcon } from '../../modules/leafletIcon.ts'
     import { formatStars, formatTug, isNodeWindowActive, nodeCountdown, useNow, aetherCurrentName } from '../../hooks/hooks.ts'
 
     import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
@@ -260,7 +261,6 @@ const BASE_URL = 'https://v2.xivapi.com'
 const MAP_PX = 2048
 const NODE_SCALE = MAP_PX / 800
 const ICON_SIZE = 26
-const ICON_CDN = 'https://ffxivradar-952854879717-ca-central-1-an.s3.ca-central-1.amazonaws.com/icons'
 
 const mapEl = ref<HTMLElement | null>(null)
 const isMapLoading = ref(true)
@@ -414,11 +414,11 @@ function buildMarkers(zoneName: string) {
     const aetherytes: any[] = (props.ffxivData?.aetheryte ?? []).filter((a: any) => a.area?.zone === zoneName)
     for (const a of aetherytes) {
         const latlng = nodeLatLng(a)
-        if (latlng) addMarker(latlng, `${ICON_CDN}/aetheryte.webp`, a.point || a.area?.point || 'Aetheryte')
+        if (latlng) addMarker(latlng, 'aetheryte', a.point || a.area?.point || 'Aetheryte')
     }
 
     const focusLatLng = nodeLatLng(props.node)
-    if (focusLatLng) addMarker(focusLatLng, `${ICON_CDN}/${focusIconName.value}.webp`, props.node.name || '', true)
+    if (focusLatLng) addMarker(focusLatLng, focusIconName.value, props.node.name || '', true)
 }
 
 // Converts a node's coordinates to a Leaflet lat/lng on the 2048px overlay,
@@ -437,14 +437,15 @@ function nodeLatLng(node: any): L.LatLngExpression | null {
     return [MAP_PX - py * NODE_SCALE, px * NODE_SCALE]
 }
 
-function addMarker(latlng: L.LatLngExpression, iconUrl: string, tooltip: string, isFocus = false) {
+// `iconName` is a bundled icon's filename stem (src/assets/icons/<name>.webp);
+// markerIcon falls back to a dot for artwork that hasn't been added yet.
+function addMarker(latlng: L.LatLngExpression, iconName: string, tooltip: string, isFocus = false) {
     if (!map) return
-    const icon = L.icon({
-        iconUrl,
-        iconSize: [ICON_SIZE, ICON_SIZE],
-        iconAnchor: [ICON_SIZE / 2, ICON_SIZE / 2],
-        className: isFocus ? 'details_markerIcon details_markerIcon--active' : 'details_markerIcon',
-    })
+    const icon = markerIcon(
+        iconName,
+        ICON_SIZE,
+        isFocus ? 'details_markerIcon details_markerIcon--active' : 'details_markerIcon',
+    )
     const marker = L.marker(latlng, { icon })
     if (tooltip) {
         marker.bindTooltip(tooltip, {

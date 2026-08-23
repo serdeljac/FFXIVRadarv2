@@ -389,6 +389,7 @@ import ToggleDetails from '../components/buttons/ToggleDetails.vue'
 import DisplayTime from '../components/display/DisplayTime.vue'
 import DisplayItemName from '../components/display/DisplayItemName.vue'
 import iconImgAPI from '../modules/FetchIconImage.vue'
+import { markerIcon } from '../modules/leafletIcon.ts'
 import { isNodeActive, capitalize, fetchUsageAttrName, fetchUsageImgName, formatTug} from '../hooks/hooks.ts'
 
 // Describes what the page actually does. The previous copy advertised a "Search
@@ -410,7 +411,6 @@ const BASE_URL = 'https://v2.xivapi.com'
 const MAP_PX = 2048
 const NODE_SCALE = MAP_PX / 800
 const ICON_SIZE = 28
-const ICON_CDN = import.meta.env.DEV ? '/s3/icons' : 'https://ffxivradar-952854879717-ca-central-1-an.s3.ca-central-1.amazonaws.com/icons'
 const DEFAULT_ZONE = 'Middle La Noscea'
 const AREA_POINT_ICON_IDS = new Set([60442])
 const AETHERYTE_ICON_IDS = new Set([60453])
@@ -698,7 +698,7 @@ async function renderMapMarkers(range: number, token: number) {
             const latlng: L.LatLngExpression = [MAP_PX - f.Y, f.X]
             const name = (f.PlaceNameSubtext?.fields?.Name ?? '').replace(/\n/g, ' — ').trim()
             const type = classifyMarker(iconId, name, f.Type)
-            makeMarker(latlng, mapMarkerIconUrl(iconPath), name).addTo(typeLayers[type])
+            makeApiMarker(latlng, mapMarkerIconUrl(iconPath), name).addTo(typeLayers[type])
             counts[type]++
         }
     } catch (err) {
@@ -803,18 +803,35 @@ function groupByNodeCode(nodes: any[]): any[] {
     return [...groups.values()]
 }
 
+// `iconName` is a bundled icon's filename stem (src/assets/icons/<name>.webp);
+// markerIcon falls back to a dot for artwork that hasn't been added yet.
 function makeMarker(
     latlng: L.LatLngExpression,
-    iconUrl: string,
+    iconName: string,
     name: string,
     onClick?: () => void,
 ): L.Marker {
+    return placeMarker(latlng, markerIcon(iconName, ICON_SIZE, 'leafletMap_markerIcon'), name, onClick)
+}
+
+// Aetheryte/zone-exit/misc markers come straight off the MapMarker sheet, so
+// their artwork stays an xivapi asset URL rather than a bundled icon.
+function makeApiMarker(latlng: L.LatLngExpression, iconUrl: string, name: string): L.Marker {
     const icon = L.icon({
         iconUrl,
         iconSize: [ICON_SIZE, ICON_SIZE],
         iconAnchor: [ICON_SIZE / 2, ICON_SIZE / 2],
         className: 'leafletMap_markerIcon',
     })
+    return placeMarker(latlng, icon, name)
+}
+
+function placeMarker(
+    latlng: L.LatLngExpression,
+    icon: L.Icon | L.DivIcon,
+    name: string,
+    onClick?: () => void,
+): L.Marker {
     const marker = L.marker(latlng, { icon })
     if (name) {
         marker.bindTooltip(name, {
@@ -904,7 +921,7 @@ function renderSightseeing(zone: string) {
     for (const n of nodes) {
         const latlng = nodeLatLng(n)
         if (!latlng) continue
-        const m = makeMarker(latlng, `${ICON_CDN}/sightseeing.webp`, n.name, () => {
+        const m = makeMarker(latlng, 'sightseeing', n.name, () => {
             selectDataLayer('sightseeing')
             showNodeDetails(n, fetchVistaApi)
         })
@@ -931,7 +948,7 @@ function renderGathering(zone: string, job: 'miner' | 'botany', typeKey: IconTyp
         const latlng = nodeLatLng(here[0])
         if (!latlng) continue
         const label = here.map((n) => n.name).join(', ')
-        const m = makeMarker(latlng, `${ICON_CDN}/${here[0].job_sub}.webp`, label, () => {
+        const m = makeMarker(latlng, here[0].job_sub, label, () => {
             selectDataLayer(typeKey as DataType)
             showNodeDetails(here, fetchItemApi)
         })
@@ -949,7 +966,7 @@ function renderFates(zone: string) {
     for (const n of nodes) {
         const latlng = nodeLatLng(n)
         if (!latlng) continue
-        const m = makeMarker(latlng, `${ICON_CDN}/fate_${n.job_sub}.webp`, n.name, () => {
+        const m = makeMarker(latlng, `fate_${n.job_sub}`, n.name, () => {
             selectDataLayer('fates')
             showNodeDetails(n, fetchFateApi)
         })
@@ -998,7 +1015,7 @@ async function renderFishing(zone: string, token: number) {
             rows.push(row)
 
             const latlng: L.LatLngExpression = [MAP_PX - (f.Z ?? 0), f.X ?? 0]
-            const m = makeMarker(latlng, `${ICON_CDN}/fishing.webp`, name, () => {
+            const m = makeMarker(latlng, 'fishing', name, () => {
                 selectDataLayer('fishing')
                 showNodeDetails(row, fetchFishingApi)
             })
@@ -1034,7 +1051,7 @@ function renderEliteHunts(zone: string) {
         if (!latlng) continue
         const iconName = here.some((h) => h.rank === 'SS') ? 'hunts_ss' : 'hunts'
         const label = here.map((h) => `${h.name} (${h.rank})`).join(', ')
-        const m = makeMarker(latlng, `${ICON_CDN}/${iconName}.webp`, label, () => {
+        const m = makeMarker(latlng, iconName, label, () => {
             selectDataLayer('eliteHunts')
             selectHunt(here[0])
             showNodeDetails(here, fetchHuntApi)

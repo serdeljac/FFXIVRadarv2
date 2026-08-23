@@ -118,8 +118,20 @@ is driven by the `windowWidth` class App.vue puts on containers (`desktop-large`
 
 `api/character.ts` is a Vercel function wrapping `api/_lodestone.ts` (Cheerio scrape of the Lodestone).
 Vite has no serverless runtime, so `vite.config.ts` registers dev middleware that serves `/api/character`
-by `ssrLoadModule`-ing the same file — keep both paths working when changing it. Icons load from S3, with
-a `/s3/` dev proxy configured in the same file.
+by `ssrLoadModule`-ing the same file — keep both paths working when changing it. Vista images still load
+from S3; the now-unused `/s3/` dev proxy in the same file was for the icons.
+
+### Icons are bundled, not fetched
+
+`modules/localIcons.ts` resolves every file in `src/assets/icons/` at build time via `import.meta.glob`,
+so `iconUrl(name)` is a Map lookup on the filename stem — no network, no Cache Storage. `FetchIconImage.vue`
+binds the result directly; Leaflet markers go through `modules/leafletIcon.ts`.
+
+**The set is deliberately incomplete.** Artwork is still being added, so a miss returns `undefined`: the
+`<img>` renders with no `src` (keeping its `iconSize` box so rows don't shift) and map markers fall back to
+`.localIcon_fallbackDot`, a teal dot that stays clickable and tooltipped. Dev logs one
+`[icons] no local icon for "x"` warning per missing name — that console list *is* the to-do list. Item and
+MapMarker artwork still comes from xivapi (`modules/itemIcon.ts`, `makeApiMarker`) and is unaffected.
 
 ## Gotchas
 

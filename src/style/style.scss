@@ -331,6 +331,27 @@ main:focus-visible {
     margin-right: 6px;
 }
 
+/* Stand-in for a map marker whose icon isn't in src/assets/icons yet: the point
+   stays visible, clickable and tooltipped instead of showing a broken image.
+   Global rather than scoped because both Leaflet maps build these markers.
+
+   Centred by absolute positioning rather than flex/grid: leaflet.css forces
+   `display: block` on .leaflet-marker-icon at equal specificity, so the
+   container's display can't be relied on. Leaflet already positions the
+   container, which makes it the containing block here. */
+.localIcon_fallbackDot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: $teal;
+    border: 2px solid #0b1220;
+    box-sizing: content-box;
+}
+
 .iconSize2 {
     width: 14px;
     height: 14px;
