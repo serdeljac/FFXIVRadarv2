@@ -205,6 +205,7 @@
     import FetchVistaImage from '../../modules/FetchVistaImage.vue'
     import DisplayQuest from '../../components/display/DisplayQuest.vue'
     import { markerIcon } from '../../modules/leafletIcon.ts'
+    import { mapImageCandidates, preloadFirstImage } from '../../modules/mapAsset.ts'
     import { formatStars, formatTug, isNodeWindowActive, nodeCountdown, useNow, aetherCurrentName } from '../../hooks/hooks.ts'
 
     import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
@@ -350,11 +351,11 @@ async function loadMap() {
     try {
         const zoneName = props.node.area.zone
         const variant = String(props.node.area.variant ?? 0).padStart(2, '0')
-        const imageUrl = await resolveMapImageUrl(zoneName, variant)
+        const candidates = await resolveMapImageUrls(zoneName, variant)
 
         if (token !== loadToken || !map) return
 
-        await preloadImage(imageUrl)
+        const imageUrl = await preloadFirstImage(candidates)
         if (token !== loadToken || !map) return
 
         const bounds: L.LatLngBoundsExpression = [[0, 0], [MAP_PX, MAP_PX]]
@@ -379,19 +380,8 @@ async function loadMap() {
     }
 }
 
-// Resolves only once the image has fully downloaded (rejects if it can't), so the
-// loading spinner reflects the real cost of switching maps.
-function preloadImage(url: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const img = new Image()
-        img.onload = () => resolve()
-        img.onerror = () => reject(new Error('Map image failed to load'))
-        img.src = url
-    })
-}
-
-// Looks the Map sheet up by PlaceName via xivapi, then builds its asset URL.
-async function resolveMapImageUrl(zoneName: string, variant: string): Promise<string> {
+// Looks the Map sheet up by PlaceName via xivapi, then builds its asset URLs.
+async function resolveMapImageUrls(zoneName: string, variant: string): Promise<string[]> {
     const query = encodeURIComponent(`PlaceName.Name~"${zoneName}"`)
     const searchUrl = `${BASE_URL}/api/search?sheets=Map&query=${query}&fields=Id,PlaceName.Name&limit=1`
 
@@ -405,8 +395,7 @@ async function resolveMapImageUrl(zoneName: string, variant: string): Promise<st
     const rawId = firstResult.fields?.Id
     if (!rawId) throw new Error('Map result is missing an Id')
 
-    const idBase = String(rawId).split('/')[0]
-    return `${BASE_URL}/api/asset/map/${idBase}/${variant}`
+    return mapImageCandidates(String(rawId), variant)
 }
 
 // Places the zone's aetheryte markers (orientation only) plus the highlighted focus node.

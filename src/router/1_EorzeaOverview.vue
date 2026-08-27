@@ -101,12 +101,19 @@
                         v-for="t in DATA_TYPES"
                         :key="t.key"
                         :class="[`eorzeaOverview_checkbox`, {'inactive': counts[t.key] == 0}]">
+                        <!-- One-way :checked, like the marker checkboxes above.
+                             `v-model` here was a second, independent writer of
+                             `selectedData`: it fired on the same change event as
+                             @change but bypassed selectDataLayer, so whenever the
+                             two didn't both run the layer switched without
+                             `tableRows` being rebuilt and the gathering cards
+                             rendered against the previous job's rows. -->
                         <input
                             type="radio"
                             name="dataLayer"
                             :value="t.key"
+                            :checked="selectedData === t.key"
                             :disabled="counts[t.key] == 0"
-                            v-model="selectedData"
                             @change="selectDataLayer(t.key as any)" />
                         <span class="eorzeaOverview_checkbox-box"></span>
                         <span class="eorzeaOverview_checkbox-label">{{ t.label }}</span>
@@ -161,64 +168,65 @@
                 </div>
 
                 
-                <div v-if="selectedData == 'mining' || selectedData == 'botany'" class="rdrTableGroups">
+                <div v-if="isGathering" class="rdrTableGroups">
 
-                    <template v-for="(group, gi) in tableRows" :key="gi">
-                        <!-- One card per gathering node. The timer belongs to the node
-                             rather than any single item, so it sits in the group's
-                             header strip instead of a rowspanned cell. -->
-                        <div
-                            v-if="isGathering && group._items.length"
-                            :class="['rdrTable rdrTable--gathering', windowWidth,
-                                     { 'rdrTable--selected': group.node_code === selectedCode }]"
-                            @click="selectTableRow(group)"
-                            @mouseenter="hoveredNodeCode = group.node_code"
-                            @mouseleave="hoveredNodeCode = null">
+                    <!-- One card per gathering node. The timer belongs to the node
+                         rather than any single item, so it sits in the group's
+                         header strip instead of a rowspanned cell. Iterating the
+                         shape-checked selector rather than `tableRows` keeps a
+                         non-gathering row out of here entirely. -->
+                    <div
+                        v-for="(group, gi) in gatheringRows"
+                        :key="group.node_code || gi"
+                        :class="['rdrTable rdrTable--gathering', windowWidth,
+                                 { 'rdrTable--selected': group.node_code === selectedCode }]"
+                        @click="selectTableRow(group)"
+                        @mouseenter="hoveredNodeCode = group.node_code"
+                        @mouseleave="hoveredNodeCode = null">
 
-                            <ul class="rdrTable_header">
-                                <li class="rdrTable_row">
-                                    <p class="rdrTable_row-name">Item</p>
-                                    <p class="rdrTable_row-attributes">Usage</p>
-                                    <p class="rdrTable_row-time">
-                                        <ToggleTracking
-                                            v-if="group.time"
-                                            :trackingEnabled="group._items[0].tracked"
-                                            :remove="group._items[0].tracked"
-                                            @click.stop="$emit('changeTracked', group._items[0])" />
-                                        <DisplayTime v-if="group.time" :node="group._items[0]" />
-                                        <span v-else>Any Time</span>
-                                    </p>
-                                </li>
-                            </ul>
+                        <ul class="rdrTable_header">
+                            <li class="rdrTable_row">
+                                <p class="rdrTable_row-name">Item</p>
+                                <p class="rdrTable_row-attributes">Usage</p>
+                                <p class="rdrTable_row-time">
+                                    <ToggleTracking
+                                        v-if="group.time"
+                                        :trackingEnabled="group._items[0].tracked"
+                                        :remove="group._items[0].tracked"
+                                        @click.stop="$emit('changeTracked', group._items[0])" />
+                                    <DisplayTime v-if="group.time" :node="group._items[0]" />
+                                    <span v-else>Any Time</span>
+                                </p>
+                            </li>
+                        </ul>
 
-                            <hr class="rdrTable_split" />
+                        <hr class="rdrTable_split" />
 
-                            <ul class="rdrTable_body">
-                                <li v-for="it in group._items" :key="it.ID" class="rdrTable_row">
+                        <ul class="rdrTable_body">
+                            <li v-for="it in group._items" :key="it.ID" class="rdrTable_row">
 
-                                    <div class="rdrTable_row-name">
-                                        <DisplayItemName :item="it.name" :node="it"/>
-                                    </div>
+                                <div class="rdrTable_row-name">
+                                    <DisplayItemName :item="it.name" :node="it"/>
+                                </div>
 
-                                    <div class="rdrTable_row-attributes">
-                                        <span class="hasContext" :data-context="capitalize(it.job_sub)">
-                                            <iconImgAPI :name="it.job_sub"/>
-                                        </span>
+                                <div class="rdrTable_row-attributes">
+                                    <span class="hasContext" :data-context="capitalize(it.job_sub)">
+                                        <iconImgAPI :name="it.job_sub"/>
+                                    </span>
 
-                                        <span v-if="it.usage" class="hasContext" :data-context="fetchUsageAttrName(it)">
-                                            <iconImgAPI :name="fetchUsageImgName(it)"/>
-                                        </span>
+                                    <span v-if="it.usage" class="hasContext" :data-context="fetchUsageAttrName(it)">
+                                        <iconImgAPI :name="fetchUsageImgName(it)"/>
+                                    </span>
 
-                                        <span v-if="it.node_name === 'Legendary'" class="hasContext" :data-context="`Requires ${it.tomb}`">
-                                            <iconImgAPI :name="'folklore'"/>
-                                        </span>
-                                    </div>
+                                    <span v-if="it.node_name === 'Legendary'" class="hasContext" :data-context="`Requires ${it.tomb}`">
+                                        <iconImgAPI :name="'folklore'"/>
+                                    </span>
+                                </div>
 
-                                    <div class="rdrTable_row-time"></div>
-                                </li>
-                            </ul>
-                        </div>
-                    </template>
+                                <div class="rdrTable_row-time"></div>
+                            </li>
+                        </ul>
+                    </div>
 
                 </div>
 
@@ -390,6 +398,8 @@ import DisplayTime from '../components/display/DisplayTime.vue'
 import DisplayItemName from '../components/display/DisplayItemName.vue'
 import iconImgAPI from '../modules/FetchIconImage.vue'
 import { markerIcon } from '../modules/leafletIcon.ts'
+import { mapImageCandidates, preloadFirstImage } from '../modules/mapAsset.ts'
+import { groupByNodeCode, gatheringGroups } from '../modules/nodeGroups.ts'
 import { isNodeActive, capitalize, fetchUsageAttrName, fetchUsageImgName, formatTug} from '../hooks/hooks.ts'
 
 // Describes what the page actually does. The previous copy advertised a "Search
@@ -441,7 +451,8 @@ interface ZoneGroup {
     zones: ZoneEntry[]
 }
 interface MapMeta {
-    imageUrl: string
+    /** Ordered image URLs to try — see `mapImageCandidates`. */
+    imageUrls: string[]
     markerRange: number | null
 }
 
@@ -468,6 +479,10 @@ const selectedData = ref<DataType | ''>('')
 const tableRows = ref<any[]>([])
 const fishingRows = ref<any[]>([])
 const isGathering = computed(() => selectedData.value === 'mining' || selectedData.value === 'botany')
+// `tableRows` is one bucket refilled per data layer, so it can hold the previous
+// job's rows for a beat. The cards select on shape instead of trusting it to
+// match `selectedData` — see gatheringGroups().
+const gatheringRows = computed(() => (isGathering.value ? gatheringGroups(tableRows.value) : []))
 const selectedCode = ref<string | null>(null)
 const hoveredNodeCode = ref<string | null>(null)
 let selectedMarkers: L.Marker[] = []
@@ -608,16 +623,16 @@ async function loadZone(zoneName: string) {
 
         if (token !== loadToken || !map) return
 
-        await preloadImage(meta.imageUrl)
+        const imageUrl = await preloadFirstImage(meta.imageUrls)
         if (token !== loadToken || !map) return
 
         const bounds: L.LatLngBoundsExpression = [[0, 0], [MAP_PX, MAP_PX]]
 
         if (overlay) {
-            overlay.setUrl(meta.imageUrl)
+            overlay.setUrl(imageUrl)
             overlay.setBounds(L.latLngBounds(bounds))
         } else {
-            overlay = L.imageOverlay(meta.imageUrl, bounds).addTo(map)
+            overlay = L.imageOverlay(imageUrl, bounds).addTo(map)
         }
 
         map.setMaxBounds(bounds)
@@ -644,15 +659,6 @@ async function loadZone(zoneName: string) {
     }
 }
 
-function preloadImage(url: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const img = new Image()
-        img.onload = () => resolve()
-        img.onerror = () => reject(new Error('Map image failed to load'))
-        img.src = url
-    })
-}
-
 async function resolveMapMeta(zoneName: string, variant: string): Promise<MapMeta> {
     const query = encodeURIComponent(`PlaceName.Name~"${zoneName}"`)
     const searchUrl = `${BASE_URL}/api/search?sheets=Map&query=${query}&fields=Id,MapMarkerRange,PlaceName.Name&limit=1`
@@ -667,11 +673,10 @@ async function resolveMapMeta(zoneName: string, variant: string): Promise<MapMet
     const rawId = firstResult.fields?.Id
     if (!rawId) throw new Error('Map result is missing an Id')
 
-    const idBase = String(rawId).split('/')[0]
     const markerRange = firstResult.fields?.MapMarkerRange
 
     return {
-        imageUrl: `${BASE_URL}/api/asset/map/${idBase}/${variant}`,
+        imageUrls: mapImageCandidates(String(rawId), variant),
         markerRange: typeof markerRange === 'number' ? markerRange : null,
     }
 }
@@ -785,22 +790,6 @@ async function ensureItemIcon(name: string) {
     } catch {
         /* leave null — the row still shows the name + tracker */
     }
-}
-
-function groupByNodeCode(nodes: any[]): any[] {
-    const groups = new Map<string, any>()
-    for (const n of nodes) {
-        const code = n.node_code
-        const existing = groups.get(code)
-        if (existing) {
-            existing._items.push(n)
-            existing.name += `, ${n.name}`
-            if (!existing.time && n.time) existing.time = n.time
-        } else {
-            groups.set(code, { ...n, _items: [n] })
-        }
-    }
-    return [...groups.values()]
 }
 
 // `iconName` is a bundled icon's filename stem (src/assets/icons/<name>.webp);

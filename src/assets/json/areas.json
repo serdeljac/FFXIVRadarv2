@@ -3115,7 +3115,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Bluefog",
     "point": "West Watchtower"
   },
@@ -3131,7 +3131,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Bluefog",
     "point": "East Watchtower"
   },
@@ -3147,7 +3147,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Bluefog",
     "point": "Abandoned Amajina Mythril Mine"
   },
@@ -3163,7 +3163,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Bluefog",
     "point": "Dalamud's Talons"
   },
@@ -3179,7 +3179,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Raubahn's Push",
     "point": "Dalamud's Talons"
   },
@@ -3195,7 +3195,7 @@
     "issubarea": 0,
     "inoverview": 1,
     "type": "",
-    "variant": 1,
+    "variant": 0,
     "area": "Raubahn's Push",
     "point": "Forward Gates"
   },
