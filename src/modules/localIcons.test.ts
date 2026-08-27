@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { hasIcon, iconNames, iconUrl } from './localIcons'
 
-// These two are the icons currently committed to src/assets/icons. The suite is
-// written so adding artwork never breaks it: only the "at least these exist"
-// direction is asserted.
-const PRESENT = ['coffee', 'sightseeing']
+// Icons currently committed to src/assets/icons. The suite is written so adding
+// artwork never breaks it: only the "at least these exist" direction is
+// asserted. `aetheryte` is named because it went missing once — see
+// leafletIcon.test.ts for the map-marker coverage that would have caught it.
+const PRESENT = ['coffee', 'sightseeing', 'aetheryte']
 
 describe('iconUrl', () => {
     it('resolves every committed icon to a bundled URL', () => {
