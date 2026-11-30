@@ -13,7 +13,7 @@ A companion web app for Final Fantasy XIV players. Rare resources in the game ap
 | **6,977** | game records, searchable and filterable |
 | **135** | live timers on the in-game clock |
 | **12** | routes, from phone to desktop |
-| **66** | automated tests |
+| **72** | automated tests |
 
 ## Stack
 
@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-`npm test` runs the 66 tests. `npm run build` type-checks first and fails on any type error.
+`npm test` runs the 72 tests. `npm run build` type-checks first and fails on any type error.
 
 ## How AI was used
 

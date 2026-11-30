@@ -26,7 +26,7 @@
 
       <div class="actions">
         <router-link to="/" class="btn primary">↩ Return to Eorzea</router-link>
-        <router-link to="/timedNodes" class="btn outline">⏰ Timed Nodes</router-link>
+        <router-link to="/timedMiningBotany" class="btn outline">⏰ Timed Nodes</router-link>
       </div>
     </div>
   </div>

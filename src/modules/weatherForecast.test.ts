@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveWeather, zoneWeatherCode } from './weatherForecast'
+import { getWeatherForecast, getWeatherHistory, resolveWeather, zoneWeatherCode } from './weatherForecast'
 import areas from '../assets/json/areas.json'
 
 const ENDWALKER_AND_DAWNTRAIL_ZONES = [
@@ -65,5 +65,47 @@ describe('resolveWeather', () => {
     it('still answers from the library for pre-Endwalker zones', () => {
         expect(resolveWeather('centralThanalan', new Date())).not.toBeNull()
         expect(resolveWeather('theRubySea', new Date())).not.toBeNull()
+    })
+})
+
+// Weather rerolls every 8 Eorzea hours, which is 23m 20s of real time.
+const WEATHER_WINDOW_MS = 1_400_000
+const midWindow = (index: number) => new Date(index * WEATHER_WINDOW_MS + WEATHER_WINDOW_MS / 2)
+const firstWindow = Math.floor(Date.UTC(2026, 0, 1) / WEATHER_WINDOW_MS)
+const names = (forecast: ReturnType<typeof getWeatherForecast>) =>
+    [forecast.previous, forecast.current, forecast.next1, forecast.next2].map(slot => slot.name)
+
+describe('getWeatherForecast', () => {
+    // One zone the library covers and one from the rate tables.
+    it.each(['centralThanalan', 'garlemald'])('shows the weather windows around now for %s', code => {
+        for (let i = firstWindow; i < firstWindow + 200; i++) {
+            const expected = [-1, 0, 1, 2].map(step => resolveWeather(code, midWindow(i + step)))
+            expect(names(getWeatherForecast(code, midWindow(i)))).toEqual(expected)
+        }
+    })
+
+    it('gives the same forecast from the first to the last moment of a window', () => {
+        for (let i = firstWindow; i < firstWindow + 50; i++) {
+            const start = getWeatherForecast('garlemald', new Date(i * WEATHER_WINDOW_MS))
+            const end = getWeatherForecast('garlemald', new Date((i + 1) * WEATHER_WINDOW_MS - 1))
+            expect(names(end)).toEqual(names(start))
+        }
+    })
+
+    it('moves the made-up cycle one step per window for a zone with no weather', () => {
+        for (let i = firstWindow; i < firstWindow + 50; i++) {
+            const [, , next1, next2] = names(getWeatherForecast('notAZone', midWindow(i)))
+            const [previous, current, following] = names(getWeatherForecast('notAZone', midWindow(i + 1)))
+            expect([next1, next2]).toEqual([current, following])
+            expect(previous).toBe(names(getWeatherForecast('notAZone', midWindow(i)))[1])
+        }
+    })
+})
+
+describe('getWeatherHistory', () => {
+    it('lists one entry per window, oldest first', () => {
+        const history = getWeatherHistory('garlemald', 24, midWindow(firstWindow))
+        const expected = [-3, -2, -1, 0].map(step => resolveWeather('garlemald', midWindow(firstWindow + step)))
+        expect(history.map(entry => entry.name)).toEqual(expected)
     })
 })

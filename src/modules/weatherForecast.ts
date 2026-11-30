@@ -75,18 +75,32 @@ export function zoneWeatherCode(area: any): string {
     return mapcode || derived
 }
 
-// Four-slot forecast (previous/current/next1/next2) at 8-hour steps. When a zone
-// has no real weather data, it degrades to a deterministic cycle derived from a
-// zone-name hash plus the current 8-hour slot, so the columns still stay stable.
-export function getWeatherForecast(zoneMapCode: string): WeatherForecast {
-    const now = new Date()
+// Weather rerolls every 8 Eorzea hours, which is 23m 20s of real time. Windows are
+// anchored to the unix epoch, so a timestamp divides straight into a window index.
+const WEATHER_WINDOW_MS = 1_400_000
 
-    const currentWeather = resolveWeather(zoneMapCode, now)
+function weatherWindowIndex(date: Date): number {
+    return Math.floor(date.getTime() / WEATHER_WINDOW_MS)
+}
+
+// The middle of a window, so a lookup never lands on a boundary.
+function weatherWindowMiddle(index: number): Date {
+    return new Date((index + 0.5) * WEATHER_WINDOW_MS)
+}
+
+// Four-slot forecast (previous/current/next1/next2), one weather window (8 Eorzea
+// hours) apart. When a zone has no real weather data, it degrades to a deterministic
+// cycle derived from a zone-name hash plus the current window, so the columns still
+// stay stable.
+export function getWeatherForecast(zoneMapCode: string, now: Date = new Date()): WeatherForecast {
+    const currentWindow = weatherWindowIndex(now)
+    const weatherInWindow = (index: number) => resolveWeather(zoneMapCode, weatherWindowMiddle(index))
+
+    const currentWeather = weatherInWindow(currentWindow)
 
     if (!currentWeather) {
         const hash = zoneMapCode.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-        const timeSlots = Math.floor(now.getTime() / (8 * 60 * 60 * 1000))
-        const weatherIndex = (hash + timeSlots) % weatherCycle.length
+        const weatherIndex = (hash + currentWindow) % weatherCycle.length
 
         return {
             previous: {
@@ -108,14 +122,9 @@ export function getWeatherForecast(zoneMapCode: string): WeatherForecast {
         }
     }
 
-    const get8HourBefore = new Date(now.getTime() - 8 * 60 * 60 * 1000)
-    const previousWeather = resolveWeather(zoneMapCode, get8HourBefore)
-
-    const get8HourAfter = new Date(now.getTime() + 8 * 60 * 60 * 1000)
-    const nextWeather1 = resolveWeather(zoneMapCode, get8HourAfter)
-
-    const get16HourAfter = new Date(now.getTime() + 16 * 60 * 60 * 1000)
-    const nextWeather2 = resolveWeather(zoneMapCode, get16HourAfter)
+    const previousWeather = weatherInWindow(currentWindow - 1)
+    const nextWeather1 = weatherInWindow(currentWindow + 1)
+    const nextWeather2 = weatherInWindow(currentWindow + 2)
 
     return {
         previous: {
@@ -137,12 +146,17 @@ export function getWeatherForecast(zoneMapCode: string): WeatherForecast {
     }
 }
 
-export function getWeatherHistory(zoneMapCode: string, hoursBack: number = 24): Array<{ name: string; timestamp: Date }> {
+// The weather of each window over the last `hoursBack` Eorzea hours, oldest first.
+export function getWeatherHistory(
+    zoneMapCode: string,
+    hoursBack: number = 24,
+    now: Date = new Date()
+): Array<{ name: string; timestamp: Date }> {
     const history = []
-    const now = new Date()
+    const currentWindow = weatherWindowIndex(now)
 
-    for (let i = 0; i <= hoursBack; i += 8) {
-        const checkTime = new Date(now.getTime() - i * 60 * 60 * 1000)
+    for (let i = 0; i * 8 <= hoursBack; i++) {
+        const checkTime = weatherWindowMiddle(currentWindow - i)
         const weather = resolveWeather(zoneMapCode, checkTime)
         if (weather) {
             history.push({
