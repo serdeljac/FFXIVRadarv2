@@ -112,31 +112,6 @@ export function findTimer(timerList: any[], id: any): any {
     return id ? timerList.find((o: any) => o.ID === id) : undefined
 }
 
-export function isTimerActive(timerList: any[], id: any): boolean {
-    return !!findTimer(timerList, id)?.stateActive
-}
-
-export function getTimerCountdown(timerList: any[], id: any): string {
-    return findTimer(timerList, id)?.countdown ?? 'Any Time'
-}
-
-export function isWeatherMatch(weatherList: Record<string, any>, mapcode: string, weather?: string | false): boolean {
-    return !!weather && weatherList[mapcode] === weather
-}
-
-// A node is active when its timer window is open; sightseeing nodes additionally
-// require the current weather to match one of their two accepted conditions.
-export function isNodeActive(node: any, timerList: any[], weatherList: Record<string, any>): boolean | null {
-    const timerState = isTimerActive(timerList, node.time) ? true : null
-
-    if (node.job === 'sightseeing') {
-        const weatherState = (isWeatherMatch(weatherList, node.area.mapcode, node.weather1)
-            || isWeatherMatch(weatherList, node.area.mapcode, node.weather2)) ? true : null
-        return timerState && weatherState ? true : null
-    }
-    return timerState
-}
-
 // ── Eorzea time ─────────────────────────────────────────────────────────────
 // Eorzea runs 3600/175 faster than real time: one ET day (1440 ET minutes) takes
 // 70 real minutes. Weather rolls three times a day, at ET 00:00/08:00/16:00 — the
@@ -475,9 +450,8 @@ export function isFishNodeActive(node: any, timerList = timerSource, weatherList
 // ── Mining and botany ───────────────────────────────────────────────────────
 // Gathering nodes are gated by an ET time range alone, so the weather half of the
 // rule stays empty and the engine reduces to a walk over timerWindows. Routing
-// them through the same engine as vistas and fishing holes is what makes the 29
-// wrap-around timers (18 -> 2) work: timerList's own countdown treats each set as
-// start < end and so reports those windows as never open.
+// them through the same engine as vistas and fishing holes means a timer that
+// crosses midnight (18 -> 2) works for them too.
 const NO_WEATHER: WeatherRule = { required: [], chain: [] }
 
 function gatherWindows(node: any, timerList: any[]): Array<[number, number]> {
@@ -516,39 +490,4 @@ export function nodeCountdown(node: any, now = Date.now()): string {
     if (node.job === 'sightseeing') return sightseeTimer(node, timerSource, weatherSource, now) ?? 'Any Time'
     if (node.job === 'fishing') return fishTimer(node, timerSource, weatherSource, now) ?? 'Any Time'
     return gatherTimer(node, timerSource, now) ?? 'Any Time'
-}
-
-
-// Overview-table status cell: untimed nodes read "Any Time", mining/botany return
-// their raw timer entry, and sightseeing resolves to "Active"/"Inactive" from both
-// timer window and weather.
-export function EorzeaMap (node: any, timerList: any[], weatherList: Record<string, any>) {
-    if (!node.time) {return 'Any Time'}
-
-    if (node.job == 'mining' || node.job == 'botany') {
-        return node.time ? timerList.find((o: any) => o.ID === node.time) : undefined
-    }
-
-    if (node.job == 'sightseeing') {
-        const time = timerList.find((o: any) => o.ID === node.time).stateActive
-        const weather = (isWeatherMatch(weatherList, node.area.mapcode, node.weather1)
-            || isWeatherMatch(weatherList, node.area.mapcode, node.weather2)) ? true : false
-        return time && weather ? 'Active' : 'Inactive'
-    }
-}
-
-// Dual-purpose timer lookup: with requestActiveState it returns the active flag
-// (true/null), otherwise the countdown string ("Anytime" when the node is untimed).
-export function nodeTimeChecker (
-    node: any,
-    timerList: any[],
-    requestActiveState: boolean
-) {
-    if (!node.time) {
-        return requestActiveState ? null : 'Anytime'
-    }
-    const id = node.time
-    let timerListObj = timerList.find((o) => o.ID == id)
-    if (requestActiveState) {return timerListObj.stateActive ? true : null}
-    return timerListObj.countdown
 }

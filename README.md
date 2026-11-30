@@ -13,7 +13,7 @@ A companion web app for Final Fantasy XIV players. Rare resources in the game ap
 | **6,977** | game records, searchable and filterable |
 | **135** | live timers on the in-game clock |
 | **12** | routes, from phone to desktop |
-| **72** | automated tests |
+| **82** | automated tests |
 
 ## Stack
 
@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-`npm test` runs the 72 tests. `npm run build` type-checks first and fails on any type error.
+`npm test` runs the 82 tests. `npm run build` type-checks first and fails on any type error.
 
 ## How AI was used
 
@@ -64,7 +64,7 @@ From July I used Claude Code for:
 - **Timing fixes:** the window prediction in decision 1 replaced my first countdown, which rounded game minutes to three real seconds and could not handle windows that cross midnight.
 - **Tests, and the accessibility and UI audit.**
 
-[CLAUDE.md](CLAUDE.md) holds the instructions it works from, including the bugs and data gaps I know about.
+[CLAUDE.md](CLAUDE.md) holds the instructions it works from, including the data gaps I know about.
 
 ---
 

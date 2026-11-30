@@ -70,7 +70,7 @@
                     v-for="d in compiledDataForTable[arraySet]" :key="d.ID"
                     
                     role="row"
-                    :class="[`rdrTable_row`, {'nodeIsActive': nodeTimeChecker(d, timerList, true)}]">
+                    :class="[`rdrTable_row`, {'nodeIsActive': isNodeWindowActive(d, nowMs)}]">
 
                     <!-- TRACKER -->
                     <div class="rdrTable_row-tracking" role="cell">
@@ -144,7 +144,7 @@ import DisplayArea from '../components/display/DisplayArea.vue'
 import iconImgAPI from '../modules/FetchIconImage.vue'
 
 
-import { nodeTimeChecker, capitalize, getUniqueByKey, fetchUsageAttrName, fetchUsageImgName } from '../hooks/hooks.ts'
+import { isNodeWindowActive, useNow, capitalize, getUniqueByKey, fetchUsageAttrName, fetchUsageImgName } from '../hooks/hooks.ts'
 
 interface Filter {
     group: string
@@ -153,6 +153,7 @@ interface Filter {
 }
 
 const PAGE_SIZE = 50
+const nowMs = useNow()
 
 
 

@@ -142,7 +142,7 @@
                             v-for="(row, ri) in tableRows"
                             :key="ri"
                             :class="['rdrTable_row', { 'rdrTable_row--selected': row.node_code === selectedCode }]"
-                            :data-rowActive="isNodeActive(row, timerList, weatherList)"
+                            :data-rowActive="isNodeWindowActive(row, nowMs) || null"
                             @click="selectTableRow(row)">
 
                             <div class="rdrTable_row-name">
@@ -400,7 +400,9 @@ import iconImgAPI from '../modules/FetchIconImage.vue'
 import { markerIcon } from '../modules/leafletIcon.ts'
 import { mapImageCandidates, preloadFirstImage } from '../modules/mapAsset.ts'
 import { groupByNodeCode, gatheringGroups } from '../modules/nodeGroups.ts'
-import { isNodeActive, capitalize, fetchUsageAttrName, fetchUsageImgName, formatTug} from '../hooks/hooks.ts'
+import { isNodeWindowActive, useNow, capitalize, fetchUsageAttrName, fetchUsageImgName, formatTug} from '../hooks/hooks.ts'
+
+const nowMs = useNow()
 
 // Describes what the page actually does. The previous copy advertised a "Search
 // tab" for finding resources across all zones (there is no search on this page)

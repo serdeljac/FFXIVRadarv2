@@ -41,8 +41,9 @@ Every route receives the same five props through a single `<router-view>` bindin
 without extra plumbing. Node objects in `trackinglist` are the **same references** as those in
 `ffxivData[job]`, so mutating `.tracked` on one is visible everywhere.
 
-A 1-second `setInterval` (`onClockTick`) decrements timer countdowns, advances the Eorzea clock every
-3rd tick, and rebuilds `weatherList` when the clock crosses a weather boundary.
+A 1-second `setInterval` (`onClockTick`) advances the Eorzea clock every 3rd tick and rebuilds
+`weatherList` when the clock crosses a weather boundary. It does not touch `timerList`: those entries hold
+a timer's hours and display ranges, and every countdown is worked out in `hooks.ts`.
 
 ### Eorzea time and the window prediction engine (`src/hooks/hooks.ts`)
 
@@ -85,21 +86,13 @@ App.vue hands to `registerNodeTimeSources`, so a caller passes only the node —
 `ui/displayTime.vue` render any node's countdown as `<displayTime :node="d"/>`. Prefer that component
 over calling the hooks from a page.
 
-**Known bugs in the legacy `timerList` countdown** — `recalcTimerCountdowns` in App.vue, still the source
-of `timerList[].countdown` and `.stateActive`, and inherited by anything reading those directly
-(`nodeTimeChecker`, `isNodeActive`, `EorzeaMap`):
-
-- It converts ET minutes to real seconds as `minsUntil * 3`, but an ET minute is `175/60 = 2.9167`
-  seconds. Its countdowns therefore run ~2.9% long — up to two minutes off for a full-day wait — and
-  flip to active that late.
-- It does not handle wrap-around windows: for a `18 → 2` timer both of its branches are false all day,
-  so those 29 timers report `stateActive: false` permanently.
+Row highlights use the same engine: bind `isNodeWindowActive(node, nowMs)` with `nowMs` from `useNow()`.
 
 ### Countdowns must use the shared clock
 
 `useNow()` returns one app-wide reactive timestamp. Components that render countdowns **must** use it —
-sightseeing/fishing countdowns derive from real time, not from the mutating `timerList` entries, so
-without it a page freezes. Independent per-component intervals also drift apart, which previously made
+countdowns derive from real time and nothing else on the page changes every second, so without it a page
+freezes. Independent per-component intervals also drift apart, which previously made
 the same node read `43m 4s` on its page and `43m 5s` in the tracking bar.
 
 ### Styling

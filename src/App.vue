@@ -269,7 +269,6 @@ export default {
       this.setAetherCurrentData(aetherCurrentRaw);
       this.setFatesData(fatesRaw);
       this.setBlueMageData(blueMageRaw);
-      // Clock is set before timers because timer countdowns depend on totalMin.
       this.setEorzeaClock();
       this.createWeatherList();
       this.setGoldSaucerState();
@@ -509,7 +508,7 @@ export default {
     },
 
     // Builds the timer list with prerendered display ranges, keeping the raw start/end
-    // fields so recalcTimerCountdowns can recompute windows without reloading JSON.
+    // fields that hooks.ts works out each node's windows from.
     setTimerData(timerRaw: any[]) {
       this.timerList = (timerRaw as any[]).map((obj) => ({
         ID:               obj.ID,
@@ -518,11 +517,7 @@ export default {
         start0: obj.start0, start1: obj.start1, start2: obj.start2,
         end0:   obj.end0,   end1:   obj.end1,   end2:   obj.end2,
         sets:   obj.sets,
-        stateActive: false as boolean,
-        seconds:     0 as number,
-        countdown:   '' as string,
       }));
-      this.recalcTimerCountdowns();
     },
 
     buildRangeStrings(use12Hr: boolean, starts: number[], ends: number[]): string[] {
@@ -543,69 +538,12 @@ export default {
       return `${hr < 10 ? '0' : ''}${hr}:${min < 10 ? '0' : ''}${min}`;
     },
 
-    // Recomputes each timer's active state and seconds-until-change from the current
-    // Eorzea minute, walking its spawn windows and wrapping to tomorrow when all have passed.
-    recalcTimerCountdowns() {
-      const curMin = this.eorzeaClock.totalMin;
-
-      this.timerList.forEach((obj: any, d: number) => {
-        const starts = [obj.start0 * 60, obj.start1 * 60, obj.start2 * 60];
-        const ends   = [obj.end0   * 60, obj.end1   * 60, obj.end2   * 60];
-        const sets   = obj.sets as number;
-
-        let active = false;
-        let minsUntil = 0;
-
-        const windows = Array.from({ length: sets }, (_, i) => [starts[i], ends[i]]);
-
-        let resolved = false;
-        for (const [s, e] of windows) {
-          if (curMin <= s) {
-            active    = false;
-            minsUntil = s - curMin;
-            resolved  = true;
-            break;
-          }
-          if (curMin > s && curMin <= e) {
-            active    = true;
-            minsUntil = e - curMin;
-            resolved  = true;
-            break;
-          }
-        }
-
-        if (!resolved) {
-          // Past every window today, so count toward the first window tomorrow.
-          active    = false;
-          minsUntil = (1440 - curMin) + starts[0];
-        }
-
-        // 1 Eorzea minute is ~3 real-time seconds.
-        const seconds = minsUntil * 3;
-
-        this.timerList[d].stateActive = active;
-        this.timerList[d].seconds     = seconds;
-        this.timerList[d].countdown   = this.formatDuration(seconds);
-      });
-    },
-
-    // Per-second heartbeat: ticks down timer countdowns (recalculating on expiry),
-    // advances the Eorzea clock every 3s, and refreshes weather at each change boundary.
+    // Per-second heartbeat: advances the Eorzea clock every 3s, and refreshes weather
+    // at each change boundary.
     onClockTick() {
       this.intervalTicks = this.intervalTicks >= 30 ? 0 : this.intervalTicks + 1;
 
       this.setGoldSaucerState();
-
-      let needsRecalc = false;
-      for (const entry of this.timerList) {
-        entry.seconds -= 1;
-        if (entry.seconds <= 0) {
-          needsRecalc = true;
-          break;
-        }
-        entry.countdown = this.formatDuration(entry.seconds);
-      }
-      if (needsRecalc) this.recalcTimerCountdowns();
 
       if (this.intervalTicks % 3 === 0) {
         this.setEorzeaClock();
@@ -618,16 +556,6 @@ export default {
           break;
         }
       }
-    },
-
-    formatDuration(totalSeconds: number): string {
-      const s = Math.max(0, Math.floor(totalSeconds));
-      const h = Math.floor(s / 3600);
-      const m = Math.floor((s % 3600) / 60);
-      const sec = s % 60;
-      if (h > 0) return `${h}h ${m}m ${sec}s`;
-      if (m > 0) return `${m}m ${sec}s`;
-      return `${sec}s`;
     },
 
     // Re-applies persisted tracking once data is loaded, setting each node's `.tracked`
